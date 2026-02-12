@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Piano Practice MVP — Skill Quiz</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    body { margin: 0; background: #0b0f19; color: #e8eefc; }
+    header { padding: 18px 16px; border-bottom: 1px solid #1e2a44; background: #0b1326; position: sticky; top: 0; }
+    header h1 { margin: 0; font-size: 18px; }
+    header p { margin: 6px 0 0; color: #b8c6ea; font-size: 13px; }
+    main { padding: 16px; max-width: 820px; margin: 0 auto; }
+    .card { background: #0f1933; border: 1px solid #1e2a44; border-radius: 12px; padding: 14px; margin: 12px 0; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .pill { display: inline-block; padding: 6px 10px; border-radius: 999px; border: 1px solid #2a3b61; background: #0b1326; color: #cfe0ff; font-size: 12px; }
+    .muted { color: #b8c6ea; }
+    .qtitle { font-weight: 650; margin: 0 0 10px; }
+    .answers { display: grid; gap: 8px; }
+    button {
+      appearance: none; border: 1px solid #2a3b61; background: #0b1326; color: #e8eefc;
+      border-radius: 10px; padding: 12px; text-align: left; cursor: pointer;
+    }
+    button:hover { border-color: #4a68a8; }
+    button.primary { background: #1b2f57; border-color: #4a68a8; font-weight: 650; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .progress { height: 10px; background: #0b1326; border: 1px solid #1e2a44; border-radius: 999px; overflow: hidden; }
+    .bar { height: 100%; width: 0%; background: #4a68a8; transition: width .25s ease; }
+    .twoCol { display: grid; gap: 12px; grid-template-columns: 1fr; }
+    @media (min-width: 760px) { .twoCol { grid-template-columns: 1.2fr .8fr; } }
+    .plan li { margin: 8px 0; }
+    .tiny { font-size: 12px; }
+    input, select {
+      width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #2a3b61; background: #0b1326; color: #e8eefc;
+    }
+    .footerRow { display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+    a { color: #9db7ff; }
+  </style>
+</head>
+
+<body>
+<header>
+  <h1>Piano Practice MVP</h1>
+  <p>Skill Quiz → Level → First Practice Plan (runs 100% in your browser)</p>
+</header>
+
+<main>
+  <div class="card" id="welcome">
+    <div class="row">
+      <span class="pill" id="statusPill">Not started</span>
+      <span class="pill" id="streakPill">Streak: 0</span>
+      <span class="pill" id="lastPill">Last: —</span>
+    </div>
+
+    <h2 style="margin:12px 0 6px;">Quick setup</h2>
+    <p class="muted" style="margin-top:0;">
+      This first version helps dial in your level and gives you a plan. Later we can add metronome, timers, drills, and tracking.
+    </p>
+
+    <div class="twoCol">
+      <div class="card" style="margin:0;">
+        <label class="tiny muted">Practice time (minutes)</label>
+        <input id="minutes" type="number" min="15" max="180" value="60" />
+        <div style="height:10px;"></div>
+        <label class="tiny muted">Goal focus</label>
+        <select id="focus">
+          <option value="balanced" selected>Balanced (scales + chords + intervals)</option>
+          <option value="theory">Theory heavy</option>
+          <option value="dexterity">Dexterity / left hand</option>
+          <option value="songs">Song/application heavy</option>
+        </select>
+      </div>
+
+      <div class="card" style="margin:0;">
+        <p style="margin:0 0 10px;" class="muted">
+          Your quiz results + plan save locally in this browser (no account).
+        </p>
+        <div class="footerRow">
+          <button class="primary" id="startBtn">Start skill quiz</button>
+          <button id="resetBtn">Reset</button>
+        </div>
+        <p class="tiny muted" style="margin:10px 0 0;">
+          Tip: On iPhone, you can “Add to Home Screen” from the share menu.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="quizCard" style="display:none;">
+    <div class="row" style="justify-content: space-between; align-items: center;">
+      <div style="flex:1;">
+        <div class="progress" aria-label="quiz progress"><div class="bar" id="bar"></div></div>
+        <p class="tiny muted" id="progText" style="margin:8px 0 0;">Question 1</p>
+      </div>
+    </div>
+
+    <h2 class="qtitle" id="qText">Question</h2>
+    <div class="answers" id="answers"></div>
+
+    <div class="footerRow" style="margin-top: 12px;">
+      <button id="backBtn">Back</button>
+      <button class="primary" id="skipBtn">Skip</button>
+    </div>
+  </div>
+
+  <div class="card" id="resultCard" style="display:none;">
+    <h2 style="margin:0 0 8px;">Results</h2>
+    <div class="row">
+      <span class="pill" id="levelPill">Level: —</span>
+      <span class="pill" id="scorePill">Score: —</span>
+      <span class="pill" id="breakdownPill">Breakdown: —</span>
+    </div>
+    <p class="muted" id="resultText" style="margin:10px 0 0;"></p>
+  </div>
+
+  <div class="card" id="planCard" style="display:none;">
+    <h2 style="margin:0 0 8px;">Your first practice plan</h2>
+    <ul class="plan" id="planList"></ul>
+    <div class="footerRow">
+      <button class="primary" id="markDoneBtn">Mark today done</button>
+      <button id="requizBtn">Retake quiz</button>
+    </div>
+    <p class="tiny muted" style="margin:10px 0 0;">
+      Next: we can add a metronome, a timer per block, and “one-question-at-a-time” interval quizzes like we’ve been doing.
+    </p>
+  </div>
+
+  <div class="card">
+    <p class="tiny muted" style="margin:0;">
+      If you want: tell me your exact current routine (keys you’ve done, what’s hard, left-hand issues) and I’ll tune the quiz + plan to you.
+    </p>
+  </div>
+</main>
+
+<script>
+  // -------------------------
+  // Persistence helpers
+  // -------------------------
+  const STORAGE_KEY = "piano_practice_mvp_v1";
+  const todayISO = () => new Date().toISOString().slice(0,10);
+
+  function loadState() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
+    catch { return {}; }
+  }
+  function saveState(s) { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); }
+
+  // -------------------------
+  // Quiz question bank
+  // Categories: keys/scales, intervals, chords/roman
+  // Weighted slightly toward practical musicianship.
+  // -------------------------
+  const questions = [
+    {cat:"keys", q:"How many sharps are in the key signature of E major?", a:["1","2","3","4"], correct:2},
+    {cat:"keys", q:"What is the relative minor of C major?", a:["A minor","E minor","D minor","G minor"], correct:0},
+    {cat:"intervals", q:"What interval is C up to G?", a:["Major 6th","Perfect 5th","Perfect 4th","Minor 6th"], correct:1},
+    {cat:"intervals", q:"In C major, what interval is E up to C (above)?", a:["Perfect 5th","Minor 6th","Major 6th","Perfect 4th"], correct:2},
+    {cat:"chords", q:"In C major, the ii chord quality is:", a:["Major","Minor","Diminished","Augmented"], correct:1},
+    {cat:"chords", q:"A G7 chord contains which notes?", a:["G B D F","G Bb D F","G B D E","G C D F"], correct:0},
+    {cat:"chords", q:"In a major key, which scale degree chord is diminished?", a:["ii","iii","vi","vii°"], correct:3},
+    {cat:"keys", q:"How many flats are in Bb major?", a:["1","2","3","4"], correct:1},
+    {cat:"intervals", q:"A tritone is:", a:["Perfect 4th","Augmented 4th / Diminished 5th","Minor 6th","Major 7th"], correct:1},
+    {cat:"chords", q:"In C major, what chord is built on scale degree 6?", a:["F major","A minor","E minor","B diminished"], correct:1},
+  ];
+
+  // -------------------------
+  // UI elements
+  // -------------------------
+  const el = (id) => document.getElementById(id);
+
+  const welcome = el("welcome");
+  const quizCard = el("quizCard");
+  const resultCard = el("resultCard");
+  const planCard = el("planCard");
+
+  const statusPill = el("statusPill");
+  const streakPill = el("streakPill");
+  const lastPill = el("lastPill");
+
+  const startBtn = el("startBtn");
+  const resetBtn = el("resetBtn");
+  const backBtn = el("backBtn");
+  const skipBtn = el("skipBtn");
+
+  const qText = el("qText");
+  const answers = el("answers");
+  const bar = el("bar");
+  const progText = el("progText");
+
+  const levelPill = el("levelPill");
+  const scorePill = el("scorePill");
+  const breakdownPill = el("breakdownPill");
+  const resultText = el("resultText");
+  const planList = el("planList");
+
+  const markDoneBtn = el("markDoneBtn");
+  const requizBtn = el("requizBtn");
+
+  const minutesInput = el("minutes");
+  const focusSelect = el("focus");
+
+  // -------------------------
+  // App state
+  // -------------------------
+  let state = loadState();
+  let idx = 0;
+  let responses = []; // {cat, correct|null}
+
+  function updateHeader() {
+    const streak = state.streak || 0;
+    const lastDone = state.lastDone || "—";
+    streakPill.textContent = `Streak: ${streak}`;
+    lastPill.textContent = `Last: ${lastDone}`;
+
+    if (state.level) statusPill.textContent = `Level: ${state.level}`;
+    else statusPill.textContent = `Not started`;
+  }
+
+  function show(section) {
+    welcome.style.display = (section === "welcome") ? "" : "none";
+    quizCard.style.display = (section === "quiz") ? "" : "none";
+    resultCard.style.display = (section === "result") ? "" : "none";
+    planCard.style.display = (section === "plan") ? "" : "none";
+  }
+
+  function startQuiz() {
+    idx = 0;
+    responses = [];
+    show("quiz");
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    const q = questions[idx];
+    const pct = Math.round((idx / questions.length) * 100);
+    bar.style.width = pct + "%";
+    progText.textContent = `Question ${idx + 1} of ${questions.length}`;
+    qText.textContent = q.q;
+    answers.innerHTML = "";
+
+    q.a.forEach((text, i) => {
+      const b = document.createElement("button");
+      b.textContent = text;
+      b.onclick = () => answer(i);
+      answers.appendChild(b);
+    });
+
+    backBtn.disabled = idx === 0;
+    skipBtn.disabled = false;
+  }
+
+  function answer(choiceIdx) {
+    const q = questions[idx];
+    const isCorrect = (choiceIdx === q.correct);
+
+    responses[idx] = { cat: q.cat, correct: isCorrect };
+    next();
+  }
+
+  function skip() {
+    const q = questions[idx];
+    responses[idx] = { cat: q.cat, correct: null };
+    next();
+  }
+
+  function next() {
+    if (idx < questions.length - 1) {
+      idx += 1;
+      renderQuestion();
+    } else {
+      finishQuiz();
+    }
+  }
+
+  function back() {
+    if (idx > 0) {
+      idx -= 1;
+      renderQuestion();
+    }
+  }
+
+  function scoreQuiz() {
+    const byCat = { keys: {c:0, t:0}, intervals:{c:0,t:0}, chords:{c:0,t:0} };
+    let correctTotal = 0;
+    let attempted = 0;
+
+    responses.forEach(r => {
+      if (!r) return;
+      if (r.correct === null) return;
+      attempted += 1;
+      byCat[r.cat].t += 1;
+      if (r.correct) {
+        correctTotal += 1;
+        byCat[r.cat].c += 1;
+      }
+    });
+
+    const pct = attempted ? Math.round((correctTotal / attempted) * 100) : 0;
+
+    // Level heuristic (tunable later)
+    let level = "Beginner";
+    if (pct >= 75 && attempted >= 6) level = "Intermediate";
+    else if (pct >= 50 && attempted >= 5) level = "Developing";
+
+    return { pct, correctTotal, attempted, byCat, level };
+  }
+
+  function finishQuiz() {
+    const { pct, correctTotal, attempted, byCat, level } = scoreQuiz();
+
+    state.level = level;
+    state.lastQuiz = todayISO();
+    state.quiz = { pct, correctTotal, attempted, byCat };
+    saveState(state);
+
+    levelPill.textContent = `Level: ${level}`;
+    scorePill.textContent = `Score: ${correctTotal}/${attempted} (${pct}%)`;
+
+    const fmtCat = (k) => {
+      const t = byCat[k].t;
+      if (!t) return `${k}: —`;
+      const p = Math.round((byCat[k].c / t) * 100);
+      return `${k}: ${p}%`;
+    };
+    breakdownPill.textContent = `Breakdown: ${fmtCat("keys")} • ${fmtCat("intervals")} • ${fmtCat("chords")}`;
+
+    resultText.textContent =
+      (level === "Beginner")
+        ? "You’ve got some foundations—now we’ll make them automatic: key signatures, basic intervals, and triad qualities."
+        : (level === "Developing")
+          ? "Solid base. Next step is speed + confidence: triads in multiple keys, cleaner interval recognition, and steady tempo work."
+          : "You’re in a good spot. We’ll focus on fluency: faster key cycling, seventh chords, progressions, and real application."
+
+    show("result");
+    buildPlan();
+    show("plan"); // show plan immediately after results
+  }
+
+  function buildPlan() {
+    const minutes = Math.max(15, Math.min(180, Number(minutesInput.value || 60)));
+    const focus = String(focusSelect.value || "balanced");
+    const level = state.level || "Beginner";
+    const quiz = state.quiz?.byCat || null;
+
+    // Allocate time blocks (simple heuristic)
+    let scaleM = 15, chordM = 15, intervalM = 10, appM = 20;
+    if (minutes < 45) { scaleM=12; chordM=12; intervalM=8; appM=minutes-(scaleM+chordM+intervalM); }
+    if (focus === "theory") { intervalM += 5; chordM += 5; appM -= 10; }
+    if (focus === "dexterity") { scaleM += 8; chordM += 4; appM -= 12; }
+    if (focus === "songs") { appM += 10; scaleM -= 5; intervalM -= 5; }
+
+    // Pick emphasis based on weakest category
+    let weak = null;
+    if (quiz) {
+      const cats = ["keys","intervals","chords"];
+      const scores = cats.map(c => {
+        const t = quiz[c].t || 0;
+        const p = t ? (quiz[c].c / t) : 0;
+        return {c, p, t};
+      }).filter(x => x.t > 0);
+      scores.sort((a,b) => a.p - b.p);
+      weak = scores[0]?.c || null;
+    }
+
+    // Key suggestions
+    const keySet = (level === "Beginner")
+      ? ["C", "G", "F", "D"]
+      : (level === "Developing")
+        ? ["C", "G", "F", "D", "A", "Bb"]
+        : ["Cycle: C → G → D → A → E (and flats next session)"];
+
+    const plan = [];
+    plan.push(`<strong>${scaleM} min</strong> — Scale + fingering: ${Array.isArray(keySet) ? keySet.join(", ") : keySet}. Start slow, clean notes, even tone. Add hands together only if clean.`);
+    plan.push(`<strong>${chordM} min</strong> — Triads in one key: build I–ii–iii–IV–V–vi–vii° (root position), then broken triads (1–3–5–3).`);
+    plan.push(`<strong>${intervalM} min</strong> — Interval quiz: pick a key (C first), name intervals up from the tonic (2nd–7th). Then randomize starting note.`);
+    plan.push(`<strong>${appM} min</strong> — Application: take one simple progression (I–V–vi–IV) in 2 keys and play it as block chords + broken chords. Then 5 minutes “free play” in that key.`);
+
+    if (weak) {
+      plan.unshift(`<span class="pill">Today’s emphasis: ${weak.toUpperCase()}</span>`);
+      if (weak === "keys") plan.push(`<strong>Bonus 3 min</strong> — Key signatures drill: write or say the sharps/flats for 5 random major keys.`);
+      if (weak === "intervals") plan.push(`<strong>Bonus 3 min</strong> — Ear check: sing the interval before you play it (even if rough).`);
+      if (weak === "chords") plan.push(`<strong>Bonus 3 min</strong> — Quality drill: say “major/minor/diminished” as you build each diatonic triad.`);
+    }
+
+    // Render
+    planList.innerHTML = "";
+    plan.forEach(item => {
+      const li = document.createElement("li");
+      li.innerHTML = item;
+      planList.appendChild(li);
+    });
+
+    // Save plan snapshot
+    state.plan = { date: todayISO(), minutes, focus, plan };
+    saveState(state);
+  }
+
+  function markDone() {
+    const t = todayISO();
+    const last = state.lastDone || null;
+
+    if (last === t) return; // already done today
+
+    // Update streak
+    // If last done was yesterday, streak +1 else reset to 1
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yISO = yesterday.toISOString().slice(0,10);
+
+    if (last === yISO) state.streak = (state.streak || 0) + 1;
+    else state.streak = 1;
+
+    state.lastDone = t;
+    saveState(state);
+    updateHeader();
+    alert("Nice — logged for today ✅");
+  }
+
+  function resetAll() {
+    localStorage.removeItem(STORAGE_KEY);
+    state = {};
+    updateHeader();
+    show("welcome");
+  }
+
+  // -------------------------
+  // Wire up events
+  // -------------------------
+  startBtn.onclick = startQuiz;
+  resetBtn.onclick = resetAll;
+
+  backBtn.onclick = back;
+  skipBtn.onclick = skip;
+
+  markDoneBtn.onclick = markDone;
+  requizBtn.onclick = startQuiz;
+
+  minutesInput.onchange = () => { if (state.plan) buildPlan(); };
+  focusSelect.onchange = () => { if (state.plan) buildPlan(); };
+
+  // -------------------------
+  // Boot
+  // -------------------------
+  updateHeader();
+
+  // If user has existing plan/level, show welcome but keep them ready
+  if (state.level) statusPill.textContent = `Level: ${state.level}`;
+</script>
+</body>
+</html>
